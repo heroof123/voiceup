@@ -1,0 +1,50 @@
+# Node modules
+node_modules/
+dist/
+dist-ssr/
+*.local
+
+# Tauri build artifacts
+src-tauri/target/
+src-tauri/gen/
+src-tauri/binaries/
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Environment files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+
+# Build artifacts
+server/dist/
+server/node_modules/
+client/node_modules/
+client/dist/
+
+# Scratch files
+*.txt
+*.js
+*.py
+part1.txt
+part2.txt
+part3.txt
+tail.txt
+part2_raw.txt
+emergency_fix.*
+fix_dashboard.*
+final_dashboard_rebuild.*
+finish_dashboard.*
+fix_markers.*
+debug_log.txt
+temp_server_log*

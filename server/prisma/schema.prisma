@@ -1,0 +1,302 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        String   @id @default(uuid())
+  username  String   @unique
+  email     String   @unique
+  password  String
+  imageUrl  String?
+  
+  // Profile Fields
+  displayName  String?
+  bio          String?
+  customStatus String?
+  status       String   @default("offline") // online, idle, dnd, offline
+  themeColor   String?
+  bannerUrl    String?
+  location     String?
+  socialLinks  String?
+  privacyLevel String   @default("FRIENDS_ONLY") // PUBLIC or FRIENDS_ONLY
+  
+  isFounder        Boolean @default(false)
+  isEarlySupporter Boolean @default(false)
+  isPremium        Boolean @default(false)
+  premiumTier      String? // "BASIC", "PLUS", "ULTIMATE"
+  premiumExpiry    DateTime?
+  storageUsed      Int     @default(0) // in MB
+  storageLimit     Int     @default(2048) // 2GB default, 10GB for premium
+  
+  // Badge System
+  badges           String? // JSON array of badge IDs
+  
+  steamUrl         String?
+  spotifyUrl       String?
+  
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  servers   Server[]  @relation("Owner")
+  members   Member[]
+  channels  Channel[]
+
+  dmsSent     DirectMessage[] @relation("DMSent")
+  dmsReceived DirectMessage[] @relation("DMReceived")
+
+  friendshipsInitiated Friendship[] @relation("FriendshipsInitiated")
+  friendshipsReceived  Friendship[] @relation("FriendshipsReceived")
+
+  messageReactions MessageReaction[]
+  dmReactions      DMReaction[]
+  
+  themesCreated    Theme[]         @relation("ThemeAuthor")
+  themePurchases   ThemePurchase[] @relation("ThemePurchases")
+}
+
+model Friendship {
+  id        String   @id @default(uuid())
+  user1Id   String
+  user2Id   String
+  status    String   @default("PENDING") // PENDING, ACCEPTED, BLOCKED
+  createdAt DateTime @default(now())
+
+  user1     User     @relation("FriendshipsInitiated", fields: [user1Id], references: [id], onDelete: Cascade)
+  user2     User     @relation("FriendshipsReceived", fields: [user2Id], references: [id], onDelete: Cascade)
+
+  @@unique([user1Id, user2Id])
+}
+
+model Server {
+  id         String   @id @default(uuid())
+  name       String
+  imageUrl   String?
+  inviteCode String   @unique
+
+  profileId  String
+  profile    User     @relation("Owner", fields: [profileId], references: [id], onDelete: Cascade)
+
+  members    Member[]
+  channels   Channel[]
+  categories Category[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([profileId])
+}
+
+model Member {
+  id        String     @id @default(uuid())
+  role      MemberRole @default(GUEST)
+
+  profileId String
+  profile   User       @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  serverId  String
+  server    Server     @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  messages  Message[]
+
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@index([profileId])
+  @@index([serverId])
+}
+
+model Channel {
+  id        String      @id @default(uuid())
+  name      String
+  type      ChannelType @default(TEXT)
+
+  profileId String
+  profile   User        @relation(fields: [profileId], references: [id], onDelete: Cascade)
+
+  serverId  String
+  server    Server      @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  categoryId String?
+  category   Category?   @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  messages  Message[]
+
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  @@index([profileId])
+  @@index([serverId])
+}
+
+model Message {
+  id        String   @id @default(uuid())
+  content   String
+  fileUrl   String?
+
+  memberId  String
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  channelId String
+  channel   Channel  @relation(fields: [channelId], references: [id], onDelete: Cascade)
+
+  deleted   Boolean  @default(false)
+  edited    Boolean  @default(false)
+  isPinned  Boolean  @default(false)
+
+  reactions MessageReaction[]
+  revisions MessageRevision[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([channelId])
+  @@index([memberId])
+}
+
+model MessageRevision {
+  id        String   @id @default(uuid())
+  content   String
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  name      String
+  serverId  String
+  server    Server   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  channels  Channel[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([serverId])
+}
+
+model MessageReaction {
+  id        String   @id @default(uuid())
+  emoji     String
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String
+  message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, messageId, emoji])
+  @@index([messageId])
+  @@index([userId])
+}
+
+model DirectMessage {
+  id         String   @id @default(uuid())
+  content    String
+  fileUrl    String?
+
+  senderId   String
+  sender     User     @relation("DMSent", fields: [senderId], references: [id], onDelete: Cascade)
+
+  receiverId String
+  receiver   User     @relation("DMReceived", fields: [receiverId], references: [id], onDelete: Cascade)
+
+  deleted    Boolean  @default(false)
+  edited     Boolean  @default(false)
+
+  reactions DMReaction[]
+  revisions DMRevision[]
+
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([senderId])
+  @@index([receiverId])
+}
+
+model DMRevision {
+  id        String        @id @default(uuid())
+  content   String
+  messageId String
+  dm        DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  createdAt DateTime      @default(now())
+}
+
+model DMReaction {
+  id        String        @id @default(uuid())
+  emoji     String
+  userId    String
+  user      User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messageId String
+  message   DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now())
+
+  @@unique([userId, messageId, emoji])
+  @@index([messageId])
+  @@index([userId])
+}
+
+enum MemberRole {
+  ADMIN
+  MODERATOR
+  VIP
+  GUEST
+}
+
+enum ChannelType {
+  TEXT
+  VOICE
+  VIDEO
+}
+
+model Theme {
+  id          String   @id @default(uuid())
+  name        String
+  description String?
+  authorId    String
+  author      User     @relation("ThemeAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  
+  // Theme Data (JSON)
+  colors      String   // JSON: primary, secondary, accent, background colors
+  fonts       String?  // JSON: font families
+  preview     String?  // Preview image URL
+  
+  // Pricing
+  price       Int      @default(0) // 0 = free, >0 = paid (in cents)
+  isPremium   Boolean  @default(false) // Premium-only theme
+  
+  // Stats
+  downloads   Int      @default(0)
+  rating      Float    @default(0)
+  
+  isPublic    Boolean  @default(false)
+  isVerified  Boolean  @default(false)
+  
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  
+  purchases   ThemePurchase[]
+  
+  @@index([authorId])
+}
+
+model ThemePurchase {
+  id        String   @id @default(uuid())
+  userId    String
+  user      User     @relation("ThemePurchases", fields: [userId], references: [id], onDelete: Cascade)
+  themeId   String
+  theme     Theme    @relation(fields: [themeId], references: [id], onDelete: Cascade)
+  
+  price     Int      // Price at time of purchase
+  
+  createdAt DateTime @default(now())
+  
+  @@unique([userId, themeId])
+  @@index([userId])
+  @@index([themeId])
+}
